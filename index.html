@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrafoApp - Grado de Vértices</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: #1a1d27;
+      border-bottom: 1px solid #2d3148;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #a78bfa;
+      letter-spacing: 0.02em;
+    }
+
+    header .subtitle {
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+
+    .toolbar {
+      background: #13151f;
+      border-bottom: 1px solid #2d3148;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toolbar-sep {
+      width: 1px;
+      height: 28px;
+      background: #2d3148;
+      margin: 0 4px;
+    }
+
+    .btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1px solid #2d3148;
+      background: #1a1d27;
+      color: #cbd5e1;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: #252a3a; border-color: #4a5280; }
+
+    .btn.active {
+      background: #312e81;
+      border-color: #6366f1;
+      color: #e0e7ff;
+    }
+
+    .btn.danger { border-color: #7f1d1d; color: #fca5a5; }
+    .btn.danger:hover { background: #450a0a; border-color: #ef4444; }
+    .btn.danger.active { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+
+    .toggle-group {
+      display: flex;
+      border: 1px solid #2d3148;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .toggle-group .btn {
+      border: none;
+      border-radius: 0;
+      border-right: 1px solid #2d3148;
+    }
+
+    .toggle-group .btn:last-child { border-right: none; }
+
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      cursor: default;
+    }
+
+    #canvas-container.mode-vertex { cursor: crosshair; }
+    #canvas-container.mode-edge   { cursor: cell; }
+    #canvas-container.mode-delete { cursor: not-allowed; }
+
+    svg#graph {
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    .grid-line { stroke: #1e2130; stroke-width: 1; }
+
+    .vertex-circle {
+      fill: #1e2035;
+      stroke: #6366f1;
+      stroke-width: 2;
+      transition: fill 0.15s, stroke 0.15s;
+      cursor: pointer;
+    }
+
+    .vertex-circle:hover          { fill: #252a4a; stroke: #a78bfa; }
+    .vertex-circle.selected       { fill: #312e81; stroke: #a78bfa; stroke-width: 2.5; }
+    .vertex-circle.edge-source    { fill: #164e63; stroke: #22d3ee; stroke-width: 2.5; }
+    .vertex-circle.hover-delete   { fill: #450a0a; stroke: #ef4444; }
+
+    .vertex-label {
+      fill: #e2e8f0;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      pointer-events: none;
+      dominant-baseline: central;
+      text-anchor: middle;
+    }
+
+    .edge-line {
+      stroke: #4a5280;
+      stroke-width: 2;
+      fill: none;
+      transition: stroke 0.15s;
+    }
+
+    .edge-line:hover { stroke: #ef4444; cursor: pointer; }
+    .edge-line.hover-delete { stroke: #ef4444; }
+
+    defs marker#arrow path  { fill: #4a5280; }
+    defs marker#arrow-hover path { fill: #ef4444; }
+
+    .edge-weight-label {
+      fill: #94a3b8;
+      font-size: 11px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    /* Preview edge while drawing */
+    #preview-edge {
+      stroke: #22d3ee;
+      stroke-width: 1.5;
+      stroke-dasharray: 6 4;
+      pointer-events: none;
+    }
+
+    /* Side panel */
+    .panel {
+      width: 260px;
+      background: #13151f;
+      border-left: 1px solid #2d3148;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #2d3148;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .panel-body::-webkit-scrollbar { width: 4px; }
+    .panel-body::-webkit-scrollbar-track { background: transparent; }
+    .panel-body::-webkit-scrollbar-thumb { background: #2d3148; border-radius: 2px; }
+
+    .degree-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .degree-table th {
+      padding: 6px 8px;
+      text-align: left;
+      color: #64748b;
+      font-weight: 500;
+      border-bottom: 1px solid #2d3148;
+    }
+
+    .degree-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #1e2130;
+      color: #cbd5e1;
+    }
+
+    .degree-table tr:last-child td { border-bottom: none; }
+
+    .degree-table tr:hover td { background: #1a1d27; }
+
+    .badge {
+      display: inline-block;
+      min-width: 22px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .badge-deg  { background: #312e81; color: #c7d2fe; }
+    .badge-in   { background: #164e63; color: #a5f3fc; }
+    .badge-out  { background: #14532d; color: #bbf7d0; }
+
+    .empty-state {
+      text-align: center;
+      color: #334155;
+      padding: 40px 16px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+
+    .panel-footer {
+      border-top: 1px solid #2d3148;
+      padding: 10px 16px;
+      font-size: 0.75rem;
+      color: #475569;
+      line-height: 1.6;
+    }
+
+    .handshake {
+      color: #6366f1;
+      font-weight: 600;
+    }
+
+    /* Vertex name modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    .modal {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      padding: 20px 24px;
+      width: 280px;
+    }
+
+    .modal h3 {
+      font-size: 0.9rem;
+      color: #a78bfa;
+      margin-bottom: 12px;
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 8px 10px;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 6px;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .modal input:focus { border-color: #6366f1; }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .help-text {
+      font-size: 0.72rem;
+      color: #475569;
+      padding: 4px 16px 4px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>GrafoApp</h1>
+  <span class="subtitle">Grado de vértices — Matematica Discreta</span>
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span style="font-size:0.75rem;color:#64748b">Modo:</span>
+    <button class="btn" id="btn-move"   onclick="setMode('move')">Mover</button>
+    <button class="btn active" id="btn-vertex" onclick="setMode('vertex')">+ Vértice</button>
+    <button class="btn" id="btn-edge"   onclick="setMode('edge')">+ Arista</button>
+    <button class="btn danger" id="btn-delete" onclick="setMode('delete')">Eliminar</button>
+  </div>
+  <div class="toolbar-sep"></div>
+  <div class="toolbar-group">
+    <span style="font-size:0.75rem;color:#64748b">Tipo:</span>
+    <div class="toggle-group">
+      <button class="btn active" id="btn-undirected" onclick="setDirected(false)">No dirigido</button>
+      <button class="btn" id="btn-directed" onclick="setDirected(true)">Dirigido</button>
+    </div>
+  </div>
+  <div class="toolbar-sep"></div>
+  <div class="toolbar-group">
+    <button class="btn" onclick="clearGraph()">Limpiar todo</button>
+  </div>
+</div>
+
+<div class="help-text" id="help-text">Haz clic en el canvas para agregar un vértice.</div>
+
+<div class="main">
+  <div id="canvas-container" class="mode-vertex">
+    <svg id="graph">
+      <defs>
+        <marker id="arrow" markerWidth="10" markerHeight="7"
+                refX="9" refY="3.5" orient="auto">
+          <path d="M0,0 L0,7 L10,3.5 z" fill="#4a5280"/>
+        </marker>
+        <marker id="arrow-cyan" markerWidth="10" markerHeight="7"
+                refX="9" refY="3.5" orient="auto">
+          <path d="M0,0 L0,7 L10,3.5 z" fill="#22d3ee"/>
+        </marker>
+        <marker id="arrow-red" markerWidth="10" markerHeight="7"
+                refX="9" refY="3.5" orient="auto">
+          <path d="M0,0 L0,7 L10,3.5 z" fill="#ef4444"/>
+        </marker>
+      </defs>
+      <!-- Grid -->
+      <g id="grid"></g>
+      <!-- Edges layer -->
+      <g id="edges-layer"></g>
+      <!-- Preview edge -->
+      <line id="preview-edge" x1="0" y1="0" x2="0" y2="0" style="display:none"
+            marker-end="url(#arrow-cyan)"/>
+      <!-- Vertices layer -->
+      <g id="vertices-layer"></g>
+    </svg>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">Grados de vértices</div>
+    <div class="panel-body" id="panel-body">
+      <div class="empty-state">Agrega vértices y aristas para ver los grados.</div>
+    </div>
+    <div class="panel-footer" id="panel-footer"></div>
+  </div>
+</div>
+
+<!-- Modal: nombre de vértice -->
+<div class="modal-overlay hidden" id="modal">
+  <div class="modal">
+    <h3>Nombre del vértice</h3>
+    <input type="text" id="modal-input" maxlength="4" placeholder="ej: A, v1, u" />
+    <div class="modal-actions">
+      <button class="btn" onclick="cancelModal()">Cancelar</button>
+      <button class="btn active" onclick="confirmModal()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+const state = {
+  vertices: [],   // { id, x, y, label }
+  edges: [],      // { id, from, to }  (vertex ids)
+  directed: false,
+  mode: 'vertex', // 'move' | 'vertex' | 'edge' | 'delete'
+  edgeSource: null,
+  dragging: null,
+  dragOffsetX: 0,
+  dragOffsetY: 0,
+  nextId: 1,
+  pendingVertex: null, // { x, y } while modal is open
+};
+
+// ─── SVG helpers ─────────────────────────────────────────────────────────────
+const svg       = document.getElementById('graph');
+const edgesLayer= document.getElementById('edges-layer');
+const vertsLayer= document.getElementById('vertices-layer');
+const previewEl = document.getElementById('preview-edge');
+const RADIUS    = 22;
+
+function svgPoint(e) {
+  const rect = svg.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+// ─── Grid ─────────────────────────────────────────────────────────────────────
+function drawGrid() {
+  const g    = document.getElementById('grid');
+  const W    = svg.clientWidth  || 800;
+  const H    = svg.clientHeight || 600;
+  const step = 40;
+  let html   = '';
+  for (let x = 0; x <= W; x += step)
+    html += `<line class="grid-line" x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;
+  for (let y = 0; y <= H; y += step)
+    html += `<line class="grid-line" x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
+  g.innerHTML = html;
+}
+
+window.addEventListener('resize', drawGrid);
+drawGrid();
+
+// ─── Degree calculation ───────────────────────────────────────────────────────
+function getDegrees() {
+  const map = {};
+  state.vertices.forEach(v => {
+    map[v.id] = state.directed
+      ? { inDeg: 0, outDeg: 0 }
+      : { deg: 0 };
+  });
+
+  state.edges.forEach(e => {
+    if (state.directed) {
+      if (map[e.from]) map[e.from].outDeg++;
+      if (map[e.to])   map[e.to].inDeg++;
+    } else {
+      // self-loop counts twice
+      if (e.from === e.to) {
+        if (map[e.from]) map[e.from].deg += 2;
+      } else {
+        if (map[e.from]) map[e.from].deg++;
+        if (map[e.to])   map[e.to].deg++;
+      }
+    }
+  });
+  return map;
+}
+
+// ─── Render panel ─────────────────────────────────────────────────────────────
+function renderPanel() {
+  const body   = document.getElementById('panel-body');
+  const footer = document.getElementById('panel-footer');
+
+  if (state.vertices.length === 0) {
+    body.innerHTML = '<div class="empty-state">Agrega vértices y aristas para ver los grados.</div>';
+    footer.innerHTML = '';
+    return;
+  }
+
+  const deg = getDegrees();
+
+  let html = '<table class="degree-table">';
+  if (state.directed) {
+    html += '<tr><th>Vértice</th><th>d⁻(v)</th><th>d⁺(v)</th><th>d(v)</th></tr>';
+    state.vertices.forEach(v => {
+      const d = deg[v.id];
+      const total = d.inDeg + d.outDeg;
+      html += `<tr>
+        <td><strong>${v.label}</strong></td>
+        <td><span class="badge badge-in">${d.inDeg}</span></td>
+        <td><span class="badge badge-out">${d.outDeg}</span></td>
+        <td><span class="badge badge-deg">${total}</span></td>
+      </tr>`;
+    });
+    html += '</table>';
+
+    const sumIn  = state.vertices.reduce((s,v) => s + deg[v.id].inDeg, 0);
+    const sumOut = state.vertices.reduce((s,v) => s + deg[v.id].outDeg, 0);
+    footer.innerHTML = `
+      <span class="handshake">Lema del apretón de manos (dirigido):</span><br>
+      &Sigma; d⁻(v) = &Sigma; d⁺(v) = |E| = <strong>${state.edges.length}</strong><br>
+      &Sigma; d⁻ = ${sumIn} &nbsp;|&nbsp; &Sigma; d⁺ = ${sumOut}
+    `;
+  } else {
+    html += '<tr><th>Vértice</th><th>d(v)</th></tr>';
+    state.vertices.forEach(v => {
+      html += `<tr>
+        <td><strong>${v.label}</strong></td>
+        <td><span class="badge badge-deg">${deg[v.id].deg}</span></td>
+      </tr>`;
+    });
+    html += '</table>';
+
+    const sumDeg = state.vertices.reduce((s,v) => s + deg[v.id].deg, 0);
+    footer.innerHTML = `
+      <span class="handshake">Lema del apretón de manos:</span><br>
+      &Sigma; d(v) = 2|E| = 2 &times; ${state.edges.length} = <strong>${sumDeg}</strong>
+    `;
+  }
+  body.innerHTML = html;
+}
+
+// ─── Render graph ─────────────────────────────────────────────────────────────
+function renderGraph() {
+  renderEdges();
+  renderVertices();
+  renderPanel();
+}
+
+function edgePath(e) {
+  const from = state.vertices.find(v => v.id === e.from);
+  const to   = state.vertices.find(v => v.id === e.to);
+  if (!from || !to) return null;
+
+  if (e.from === e.to) {
+    // Self-loop
+    const cx = from.x + RADIUS;
+    const cy = from.y - RADIUS;
+    return { type: 'loop', cx, cy, r: RADIUS * 0.9,
+             lx: from.x + RADIUS * 1.6, ly: from.y - RADIUS * 1.6 };
+  }
+
+  // Check for reverse edge (bidirectional) — offset parallel edges
+  const reverse = state.edges.find(r => r.id !== e.id && r.from === e.to && r.to === e.from);
+  const offset  = (state.directed && reverse) ? 10 : 0;
+
+  const dx  = to.x - from.x;
+  const dy  = to.y - from.y;
+  const len = Math.sqrt(dx*dx + dy*dy) || 1;
+  const ux  = dx / len;
+  const uy  = dy / len;
+
+  // Perpendicular offset
+  const px = -uy * offset;
+  const py =  ux * offset;
+
+  const arrowGap = state.directed ? RADIUS + 2 : RADIUS;
+  const x1 = from.x + ux * RADIUS       + px;
+  const y1 = from.y + uy * RADIUS       + py;
+  const x2 = to.x   - ux * arrowGap     + px;
+  const y2 = to.y   - uy * arrowGap     + py;
+  const mx = (x1+x2)/2 + px;
+  const my = (y1+y2)/2 + py;
+
+  return { type: 'line', x1, y1, x2, y2, mx, my };
+}
+
+function renderEdges() {
+  let html = '';
+  state.edges.forEach(e => {
+    const path = edgePath(e);
+    if (!path) return;
+    const arrow = state.directed ? 'marker-end="url(#arrow)"' : '';
+    const delMode = state.mode === 'delete';
+
+    if (path.type === 'loop') {
+      html += `<circle class="edge-line" cx="${path.cx}" cy="${path.cy}"
+        r="${path.r}" fill="none" ${arrow}
+        data-edge-id="${e.id}"
+        ${delMode ? `onmouseenter="hoverEdge(this,true)" onmouseleave="hoverEdge(this,false)" onclick="deleteEdge('${e.id}')"` : ''}
+      />`;
+    } else {
+      html += `<line class="edge-line"
+        x1="${path.x1}" y1="${path.y1}" x2="${path.x2}" y2="${path.y2}"
+        ${arrow} data-edge-id="${e.id}"
+        ${delMode ? `onmouseenter="hoverEdge(this,true)" onmouseleave="hoverEdge(this,false)" onclick="deleteEdge('${e.id}')"` : ''}
+      />`;
+    }
+  });
+  edgesLayer.innerHTML = html;
+}
+
+function renderVertices() {
+  let html = '';
+  state.vertices.forEach(v => {
+    const isSource = state.edgeSource === v.id;
+    let cls = 'vertex-circle';
+    if (isSource) cls += ' edge-source';
+
+    const delMode  = state.mode === 'delete';
+    const edgeMode = state.mode === 'edge';
+    const moveMode = state.mode === 'move';
+
+    let events = '';
+    if (delMode) {
+      events = `onmouseenter="hoverVertex(this,true)" onmouseleave="hoverVertex(this,false)"
+                onclick="deleteVertex('${v.id}')"`;
+    } else if (edgeMode) {
+      events = `onclick="handleEdgeClick('${v.id}')"`;
+    } else if (moveMode) {
+      events = `onmousedown="startDrag(event,'${v.id}')"`;
+    }
+
+    html += `
+      <g data-vertex-id="${v.id}">
+        <circle class="${cls}" cx="${v.x}" cy="${v.y}" r="${RADIUS}" ${events}/>
+        <text class="vertex-label" x="${v.x}" y="${v.y}">${v.label}</text>
+      </g>`;
+  });
+  vertsLayer.innerHTML = html;
+}
+
+// ─── Hover helpers ────────────────────────────────────────────────────────────
+function hoverEdge(el, on) {
+  el.classList.toggle('hover-delete', on);
+  const markerId = on ? 'url(#arrow-red)' : 'url(#arrow)';
+  if (state.directed) el.setAttribute('marker-end', markerId);
+}
+
+function hoverVertex(el, on) {
+  el.classList.toggle('hover-delete', on);
+}
+
+// ─── Mode ─────────────────────────────────────────────────────────────────────
+const helpTexts = {
+  move:   'Arrastra los vértices para reposicionarlos.',
+  vertex: 'Haz clic en el canvas para agregar un vértice.',
+  edge:   'Haz clic en un vértice de origen, luego en el destino.',
+  delete: 'Haz clic en un vértice o arista para eliminarlo.',
+};
+
+function setMode(mode) {
+  state.mode = mode;
+  state.edgeSource = null;
+  previewEl.style.display = 'none';
+  document.getElementById('help-text').textContent = helpTexts[mode];
+
+  ['move','vertex','edge','delete'].forEach(m => {
+    const btn = document.getElementById(`btn-${m}`);
+    btn.classList.toggle('active', m === mode);
+  });
+
+  const container = document.getElementById('canvas-container');
+  container.className = `mode-${mode}`;
+  renderGraph();
+}
+
+// ─── Directed / Undirected ────────────────────────────────────────────────────
+function setDirected(val) {
+  state.directed = val;
+  document.getElementById('btn-directed').classList.toggle('active', val);
+  document.getElementById('btn-undirected').classList.toggle('active', !val);
+  renderGraph();
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+let modalResolve = null;
+
+function openModal(defaultLabel) {
+  return new Promise(resolve => {
+    modalResolve = resolve;
+    const input = document.getElementById('modal-input');
+    input.value = defaultLabel;
+    document.getElementById('modal').classList.remove('hidden');
+    setTimeout(() => { input.focus(); input.select(); }, 50);
+  });
+}
+
+function confirmModal() {
+  const val = document.getElementById('modal-input').value.trim();
+  document.getElementById('modal').classList.add('hidden');
+  if (modalResolve) { modalResolve(val || null); modalResolve = null; }
+}
+
+function cancelModal() {
+  document.getElementById('modal').classList.add('hidden');
+  if (modalResolve) { modalResolve(null); modalResolve = null; }
+}
+
+document.getElementById('modal-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter')  confirmModal();
+  if (e.key === 'Escape') cancelModal();
+});
+
+// ─── Add vertex ───────────────────────────────────────────────────────────────
+function defaultLabel() {
+  // Try letters first, then v1, v2...
+  const used = new Set(state.vertices.map(v => v.label));
+  for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz') {
+    if (!used.has(ch)) return ch;
+  }
+  let n = 1;
+  while (used.has(`v${n}`)) n++;
+  return `v${n}`;
+}
+
+async function addVertex(x, y) {
+  const label = await openModal(defaultLabel());
+  if (!label) return;
+  state.vertices.push({ id: `v${state.nextId++}`, x, y, label });
+  renderGraph();
+}
+
+// ─── Add edge ─────────────────────────────────────────────────────────────────
+function handleEdgeClick(vertexId) {
+  if (!state.edgeSource) {
+    state.edgeSource = vertexId;
+    renderVertices();
+    // Show preview
+    const v = state.vertices.find(v => v.id === vertexId);
+    previewEl.setAttribute('x1', v.x);
+    previewEl.setAttribute('y1', v.y);
+    previewEl.setAttribute('x2', v.x);
+    previewEl.setAttribute('y2', v.y);
+    previewEl.style.display = state.directed ? 'block' : 'block';
+  } else {
+    if (!state.directed) {
+      // avoid duplicates in undirected
+      const exists = state.edges.some(e =>
+        (e.from === state.edgeSource && e.to === vertexId) ||
+        (e.from === vertexId && e.to === state.edgeSource)
+      );
+      if (!exists) {
+        state.edges.push({ id: `e${state.nextId++}`, from: state.edgeSource, to: vertexId });
+      }
+    } else {
+      // directed: allow parallel edges? No — avoid exact duplicate
+      const exists = state.edges.some(e => e.from === state.edgeSource && e.to === vertexId);
+      if (!exists) {
+        state.edges.push({ id: `e${state.nextId++}`, from: state.edgeSource, to: vertexId });
+      }
+    }
+    state.edgeSource = null;
+    previewEl.style.display = 'none';
+    renderGraph();
+  }
+}
+
+// ─── Delete ───────────────────────────────────────────────────────────────────
+function deleteVertex(id) {
+  state.vertices = state.vertices.filter(v => v.id !== id);
+  state.edges    = state.edges.filter(e => e.from !== id && e.to !== id);
+  renderGraph();
+}
+
+function deleteEdge(id) {
+  state.edges = state.edges.filter(e => e.id !== id);
+  renderGraph();
+}
+
+// ─── Drag vertices ────────────────────────────────────────────────────────────
+function startDrag(e, id) {
+  e.preventDefault();
+  const v = state.vertices.find(v => v.id === id);
+  const pt = svgPoint(e);
+  state.dragging    = id;
+  state.dragOffsetX = pt.x - v.x;
+  state.dragOffsetY = pt.y - v.y;
+}
+
+svg.addEventListener('mousemove', e => {
+  const pt = svgPoint(e);
+
+  // Update preview edge
+  if (state.mode === 'edge' && state.edgeSource) {
+    previewEl.setAttribute('x2', pt.x);
+    previewEl.setAttribute('y2', pt.y);
+  }
+
+  // Drag
+  if (state.dragging) {
+    const v = state.vertices.find(v => v.id === state.dragging);
+    if (v) {
+      v.x = pt.x - state.dragOffsetX;
+      v.y = pt.y - state.dragOffsetY;
+      renderGraph();
+    }
+  }
+});
+
+svg.addEventListener('mouseup', () => { state.dragging = null; });
+
+// ─── Canvas click (add vertex) ────────────────────────────────────────────────
+svg.addEventListener('click', e => {
+  if (state.mode !== 'vertex') return;
+  // Make sure we clicked the background, not a vertex
+  if (e.target.closest('[data-vertex-id]')) return;
+  const pt = svgPoint(e);
+  addVertex(pt.x, pt.y);
+});
+
+// ─── Clear ────────────────────────────────────────────────────────────────────
+function clearGraph() {
+  if (state.vertices.length === 0 && state.edges.length === 0) return;
+  if (!confirm('¿Eliminar todo el grafo?')) return;
+  state.vertices  = [];
+  state.edges     = [];
+  state.edgeSource = null;
+  previewEl.style.display = 'none';
+  renderGraph();
+}
+
+// ─── Initial render ───────────────────────────────────────────────────────────
+renderGraph();
+</script>
+</body>
+</html>
